@@ -1,6 +1,5 @@
 import torch
 import torch.nn as nn
-from torchtune.modules import RotaryPositionalEmbeddings
 
 
 class VisionTransformer(nn.Module):
@@ -17,7 +16,7 @@ class VisionTransformer(nn.Module):
         self.cls_embedding = nn.Parameter(torch.randn(1,1,self.embedding_dim))
         self.mlp_head = nn.Linear(self.embedding_dim, num_classes)
         self.linear_projection = nn.Linear(self.channels*patch_shape[0]*patch_shape[1] , embedding_dim)
-        self.rope = RotaryPositionalEmbeddings(dim =  self.per_head_dim, max_seq_len = 1 + image_shape[0]*image_shape[1]//(patch_shape[0]*patch_shape[1]))
+        self.pos_embedding = nn.Parameter(torch.randn(1, 1 + self.num_patches[0]*self.num_patches[1], self.embedding_dim)*0.02) # learned, one per patch + cls
         self.encoder_layer = nn.TransformerEncoderLayer(d_model = embedding_dim, nhead = num_heads, batch_first = True, norm_first = True, activation = "gelu")
         self.encoders = nn.TransformerEncoder(self.encoder_layer, num_layers = num_layers)
     
@@ -29,9 +28,7 @@ class VisionTransformer(nn.Module):
         batch = batch.view(batch_size, self.num_patches[0]*self.num_patches[1], channels*self.patch_shape[0]*self.patch_shape[1])
         batch = self.linear_projection(batch)
         batch = torch.cat((self.cls_embedding.expand(batch_size, -1, -1), batch), dim = 1)
-        batch = batch.view(batch_size, -1, self.num_heads, self.per_head_dim)
-        batch = self.rope(batch)
-        batch = batch.view(batch_size, -1, self.num_heads*self.per_head_dim)
+        batch = batch + self.pos_embedding
         batch = self.encoders(batch)
         mlp_head = self.mlp_head(batch[:, 0:1, :])
         return mlp_head

@@ -95,8 +95,8 @@ if __name__ == "__main__":
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
-        loss_list += [losses / batch_size]
-        wandb.log({"loss":losses})
+        loss_list += [losses / (batch_idx+1)]
+        wandb.log({"loss":losses / (batch_idx+1)})
         print(sum(loss_list)/len(loss_list))
         if(epoch%args.save_freq == 0):
             torch.save(model.state_dict(), f'{BASE_PATH}/model_epoch_{epoch}.pt')
